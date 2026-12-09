@@ -101,6 +101,26 @@ jobs:
     - name: Push Go toolchain image
       run: docker push --all-tags ghcr.io/wheaney/holo-toolchain-go
 
+    - name: Build and tag KWin development image
+      run: |
+        docker build --build-arg STEAMOS_MINOR_VERSION="${{ steps.download.outputs.MINOR_VERSION }}" \
+          -f Dockerfile.kwin -t holo-kwin:ci-build .
+
+        channel_tag="${{ matrix.channel_tag }}"
+        version_prefix="${{ matrix.version_prefix }}"
+        version_tags="${version_prefix}${{ steps.download.outputs.BUILD_ID }} ${version_prefix}${{ steps.download.outputs.FULL_VERSION }} ${version_prefix}${{ steps.download.outputs.MAJOR_VERSION }} ${version_prefix}${{ steps.download.outputs.MINOR_VERSION }}"
+
+        docker tag holo-kwin:ci-build ghcr.io/wheaney/holo-kwin:$channel_tag
+        for version_tag in $version_tags; do
+          docker tag holo-kwin:ci-build ghcr.io/wheaney/holo-kwin:$version_tag
+        done
+        if [ -n "${{ matrix.latest_tag }}" ]; then
+          docker tag holo-kwin:ci-build ghcr.io/wheaney/holo-kwin:${{ matrix.latest_tag }}
+        fi
+
+    - name: Push KWin development image
+      run: docker push --all-tags ghcr.io/wheaney/holo-kwin
+
     - name: Log out of GitHub Container Registry
       run: |
         docker logout ghcr.io

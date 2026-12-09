@@ -3,7 +3,14 @@ ADD ./steamos /
 ADD ./steamos/usr/share/factory /
 COPY ./packagelists /tmp/packagelists
 
-RUN pacman -Qeq | sort -u > /tmp/explicit-packages.txt \
+RUN mkdir -p /usr/share/holo-docker \
+ && if pacman -Q qt6-base kwin kcmutils glibc > /usr/share/holo-docker/kwin-target-packages.txt; then \
+      echo "Recorded SteamOS Qt and KWin package versions"; \
+    else \
+      echo "SteamOS image is missing packages needed to record KWin target versions" >&2; \
+      rm -f /usr/share/holo-docker/kwin-target-packages.txt; \
+    fi \
+ && pacman -Qeq | sort -u > /tmp/explicit-packages.txt \
  && printf '%s\n' libcroco holo-desync holo-keyring holo-pacman holo-pipewire holo-sudo holo-wireplumber elfutils | sort -u > /tmp/keep-packages.txt \
  && cat /tmp/packagelists/arch.txt /tmp/keep-packages.txt | sort -u > /tmp/base-packages.txt \
  && comm -23 /tmp/explicit-packages.txt /tmp/base-packages.txt > /tmp/remove-packages.txt \

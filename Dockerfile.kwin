@@ -1,0 +1,55 @@
+ARG BASE_IMAGE=holo-base:ci-build
+FROM ${BASE_IMAGE}
+
+ARG STEAMOS_MINOR_VERSION
+
+RUN if ! printf '%s\n' "$STEAMOS_MINOR_VERSION" | grep -Eq '^[0-9]+\.[0-9]+$'; then \
+      echo "Invalid SteamOS repository version: $STEAMOS_MINOR_VERSION" >&2; exit 1; \
+    fi \
+ && if [ ! -f /usr/share/holo-docker/kwin-target-packages.txt ]; then \
+      echo "SteamOS target package versions are unavailable" >&2; exit 1; \
+    fi \
+ && sed -i -E "s/^\\[(jupiter|holo|core|extra|multilib)(-[^]]+)?\\]$/[\\1-${STEAMOS_MINOR_VERSION}]/" /etc/pacman.conf \
+ && for repo in jupiter holo core extra multilib; do \
+      if ! grep -Fxq "[$repo-$STEAMOS_MINOR_VERSION]" /etc/pacman.conf; then \
+        echo "Missing SteamOS repository: $repo-$STEAMOS_MINOR_VERSION" >&2; \
+        exit 1; \
+      fi; \
+    done \
+ && sed -i 's/^[[:space:]]*CheckSpace/#CheckSpace/' /etc/pacman.conf \
+ && pacman -Syyuu --noconfirm --needed \
+    ca-certificates \
+    base-devel \
+    cmake \
+    pkgconf \
+    git \
+    curl \
+    wget \
+    extra-cmake-modules \
+    qt6-base \
+    qt6-declarative \
+    qt6-quick3d \
+    qt6-tools \
+    kconfig \
+    kconfigwidgets \
+    kcoreaddons \
+    kglobalaccel \
+    ki18n \
+    kcmutils \
+    kxmlgui \
+    kwindowsystem \
+    kwin \
+    vulkan-headers \
+ && while read -r package version; do \
+      actual="$(pacman -Q "$package")"; \
+      echo "$actual"; \
+      if [ "$actual" != "$package $version" ]; then \
+        echo "SteamOS image requires $package $version, got $actual" >&2; \
+        exit 1; \
+      fi; \
+    done < /usr/share/holo-docker/kwin-target-packages.txt \
+ && pacman -Scc --noconfirm
+
+ENV STEAMOS=${STEAMOS_MINOR_VERSION}
+WORKDIR /source
+CMD ["bin/package_kwin_plugin"]
